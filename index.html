@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Inventory</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            primary: "#FDE047",
+            "background-light": "#F8FAFC",
+            "background-dark": "#0F172A",
+            "sidebar-light": "#D1D5DB",
+            "sidebar-dark": "#1E293B",
+          },
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+          borderRadius: { DEFAULT: "0.75rem" },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body { font-family: Inter, sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+
+    /* activo del menú */
+    .nav-active { background: rgba(253,224,71,.25); border-left: 4px solid #FDE047; }
+  </style>
+</head>
+
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen">
+  <div class="flex min-h-screen">
+
+    <!-- SIDEBAR (solo cuando estás logueada) -->
+    <aside id="sidebar" class="w-64 bg-sidebar-light dark:bg-sidebar-dark border-r border-slate-300 dark:border-slate-800 hidden md:flex flex-col">
+      <div class="p-7 border-b border-slate-300 dark:border-slate-800 flex flex-col items-center">
+        <div class="w-16 h-16 rounded-2xl bg-slate-300 dark:bg-slate-700 flex items-center justify-center mb-3 border border-slate-400 dark:border-slate-600">
+          <span class="material-icons-round text-4xl text-slate-700 dark:text-slate-200">inventory_2</span>
+        </div>
+        <div class="font-bold">Admin</div>
+        <div class="text-xs text-slate-600 dark:text-slate-300 uppercase tracking-widest">Smart Inventory</div>
+      </div>
+
+      <!-- ✅ MENÚ COMPLETO (LOGIN NO VA AQUÍ) -->
+      <nav id="nav" class="flex-1 p-4 space-y-2 overflow-y-auto custom-scrollbar">
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="dashboard">
+          <span class="material-icons-round">dashboard</span>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="venta">
+          <span class="material-icons-round">shopping_cart</span>
+          <span>Venta</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="productos">
+          <span class="material-icons-round">inventory_2</span>
+          <span>Productos</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="proveedores">
+          <span class="material-icons-round">local_shipping</span>
+          <span>Proveedores</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="usuarios">
+          <span class="material-icons-round">group</span>
+          <span>Usuarios</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="finanzas">
+          <span class="material-icons-round">payments</span>
+          <span>Finanzas</span>
+        </button>
+
+        <button class="nav-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-3"
+                data-route="alertas">
+          <span class="material-icons-round">notifications_active</span>
+          <span>Alertas & IoT</span>
+        </button>
+      </nav>
+
+      <!-- ✅ SALIR (regresa a LOGIN) -->
+      <div class="p-4 border-t border-slate-300 dark:border-slate-800 space-y-2">
+        <button id="btnLogout" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red-600 text-white font-semibold hover:brightness-110 transition">
+          <span class="material-icons-round">logout</span>
+          <span>Salir</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 min-w-0 flex flex-col">
+      <!-- Barra superior (solo cuando estás logueada) -->
+      <header id="topbar" class="p-4 md:p-5 border-b border-slate-200 dark:border-slate-800 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-bold" id="pageTitle">Dashboard</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400" id="pageSub">Panel principal</div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800" id="toggleThemeTop" title="Tema">
+              <span class="material-icons-round">contrast</span>
+            </button>
+            <button id="btnLogoutTop" class="px-3 py-2 rounded-lg bg-red-600 text-white font-semibold hover:brightness-110 transition flex items-center gap-2">
+              <span class="material-icons-round text-base">logout</span>
+              <span class="text-sm">Salir</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section id="content" class="flex-1 overflow-auto custom-scrollbar">
+        <div class="p-8 text-slate-500">Cargando...</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const content = document.getElementById("content");
+    const pageTitle = document.getElementById("pageTitle");
+    const pageSub = document.getElementById("pageSub");
+    const sidebar = document.getElementById("sidebar");
+    const topbar = document.getElementById("topbar");
+    const btnLogout = document.getElementById("btnLogout");
+    const btnLogoutTop = document.getElementById("btnLogoutTop");
+
+    const navBtns = Array.from(document.querySelectorAll(".nav-btn"));
+
+    const ROUTES = {
+      login:      { file: "iniciar.module.html",   title: "Iniciar sesión", sub: "Acceso al sistema" },
+      dashboard:  { file: "dash.module.html",      title: "Dashboard",      sub: "Panel principal" },
+      venta:      { file: "venta.module.html",     title: "Venta",          sub: "Módulo de ventas" },
+      productos:  { file: "productos.module.html", title: "Productos",      sub: "Gestión de inventario" },
+      proveedores:{ file: "proveedor.module.html", title: "Proveedores",    sub: "Gestión de proveedores" },
+      usuarios:   { file: "usuarios.module.html",  title: "Usuarios",       sub: "Gestión de usuarios" },
+      finanzas:   { file: "finanzas.module.html",  title: "Finanzas",       sub: "Resumen financiero" },
+      alertas:    { file: "alertasiot.module.html",title: "Alertas & IoT",  sub: "Alertas del sistema" },
+    };
+
+    // --- Tema (dark)
+    function toggleTheme() {
+      document.documentElement.classList.toggle("dark");
+      localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+    }
+    document.getElementById("toggleThemeTop").addEventListener("click", toggleTheme);
+    (function initTheme(){
+      const saved = localStorage.getItem("theme");
+      if (saved === "dark") document.documentElement.classList.add("dark");
+    })();
+
+    // --- Auth simple (frontend)
+    const AUTH_KEY = "smartinv_logged_in";
+    function isLoggedIn() { return localStorage.getItem(AUTH_KEY) === "1"; }
+    function setLoggedIn(v) { localStorage.setItem(AUTH_KEY, v ? "1" : "0"); }
+
+    function setActive(route){
+      navBtns.forEach(b=>{
+        const active = b.dataset.route === route;
+        b.classList.toggle("nav-active", active);
+        b.classList.toggle("font-bold", active);
+      });
+    }
+
+    // --- UI según estado
+    function applyShellFor(route) {
+      const logged = isLoggedIn();
+      const isLogin = route === "login";
+
+      if (isLogin || !logged) {
+        sidebar.classList.add("hidden");
+        topbar.classList.add("hidden");
+        document.body.classList.add("overflow-hidden");
+      } else {
+        sidebar.classList.remove("hidden");
+        topbar.classList.remove("hidden");
+        document.body.classList.remove("overflow-hidden");
+      }
+    }
+
+    // --- Cargar fragmento
+    async function load(route) {
+      const cfg = ROUTES[route] || ROUTES.login;
+
+      applyShellFor(route);
+
+      // ✅ solo cambia topbar/activo cuando NO es login
+      if (route !== "login") {
+        pageTitle.textContent = cfg.title;
+        pageSub.textContent = cfg.sub;
+        setActive(route);
+      }
+
+      // Login centrado
+      if (route === "login") {
+        content.className = "flex-1 overflow-auto custom-scrollbar flex items-center justify-center p-4 md:p-10";
+      } else {
+        content.className = "flex-1 overflow-auto custom-scrollbar";
+      }
+
+      content.innerHTML = `<div class="text-slate-500">Cargando...</div>`;
+
+      try {
+        const res = await fetch(cfg.file, { cache: "no-store" });
+        if (!res.ok) throw new Error(`No pude cargar ${cfg.file} (HTTP ${res.status})`);
+
+        const htmlText = await res.text();
+        content.innerHTML = htmlText;
+
+        if (route === "venta") initVenta();
+        if (route === "productos") initProductos();
+
+
+
+        if (route === "login") wireLoginForm();
+      } catch (err) {
+        content.innerHTML = `
+          <div class="w-full max-w-xl">
+            <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+              <div class="font-bold text-red-600 mb-2">Error al cargar</div>
+              <div class="text-slate-600 dark:text-slate-300 text-sm">${err.message}</div>
+              <div class="mt-4 text-xs text-slate-500">
+                Asegúrate de que <b>${cfg.file}</b> esté en la misma carpeta que <b>index.html</b>.
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    // --- Login submit
+    function wireLoginForm() {
+      const form = content.querySelector("form");
+      if (!form) return;
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const user = content.querySelector("#identity")?.value?.trim() || "";
+        const pass = content.querySelector("#password")?.value?.trim() || "";
+
+        if (!user || !pass) {
+          content.querySelector("#loginError")?.classList.remove("hidden");
+          return;
+        }
+
+        setLoggedIn(true);
+        location.hash = "#dashboard";
+        load("dashboard");
+      });
+
+      ["#identity", "#password"].forEach(sel => {
+        const el = content.querySelector(sel);
+        if (el) el.addEventListener("input", () => {
+          content.querySelector("#loginError")?.classList.add("hidden");
+        });
+      });
+    }
+
+    // --- Logout
+    function logout() {
+      setLoggedIn(false);
+      location.hash = "#login";
+      load("login");
+    }
+    btnLogout.addEventListener("click", logout);
+    btnLogoutTop.addEventListener("click", logout);
+
+    // --- Menú clicks
+    navBtns.forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        location.hash = "#" + btn.dataset.route;
+      });
+    });
+
+    // --- Inicio / hash
+    function routeFromHash(){
+      let route = (location.hash || "#login").replace("#", "");
+
+      // si NO está logueada, forzar login
+      if (!isLoggedIn()) route = "login";
+
+      // si sí está logueada, no permitir login por hash
+      if (isLoggedIn() && route === "login") route = "dashboard";
+
+      // si ruta no existe, manda a dashboard (si logueada) o login
+      if (!ROUTES[route]) route = isLoggedIn() ? "dashboard" : "login";
+
+      load(route);
+    }
+
+    window.addEventListener("hashchange", routeFromHash);
+
+    (function init(){
+      if (!isLoggedIn()) location.hash = "#login";
+      else if (!location.hash) location.hash = "#dashboard";
+      routeFromHash();
+    })();
+
+
+
+    function initVenta() {
+  const productoSelect = document.getElementById("productoSelect");
+  const cantidadInput = document.getElementById("cantidadInput");
+  const tablaCarrito = document.getElementById("tablaCarrito");
+  const totalPagar = document.getElementById("totalPagar");
+
+  const btnAgregar = document.getElementById("btnAgregar");
+  const btnQuitar = document.getElementById("btnQuitar");
+  const btnCancelar = document.getElementById("btnCancelar");
+  const btnCobrar = document.getElementById("btnCobrar");
+
+  // Si no existe, no estás en la vista venta
+  if (!productoSelect || !btnAgregar) return;
+
+  const carrito = new Map();
+
+  function money(n) { return Number(n).toFixed(2); }
+
+  function getSeleccion() {
+    const opt = productoSelect.selectedOptions[0];
+    if (!opt || !productoSelect.value) return null;
+
+    return {
+      codigo: productoSelect.value,
+      nombre: opt.dataset.nombre,
+      precio: Number(opt.dataset.precio),
+      stock: Number(opt.dataset.stock)
+    };
+  }
+
+  function render() {
+    tablaCarrito.innerHTML = "";
+    let total = 0;
+
+    for (const item of carrito.values()) {
+      total += item.precio * item.cantidad;
+
+      const alerta =
+        item.stock <= 3 ? "bg-red-500 animate-pulse" :
+        item.stock <= 10 ? "bg-orange-400" :
+        "bg-green-500";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="px-6 py-4 font-mono">${item.codigo}</td>
+        <td class="px-6 py-4 font-semibold">${item.nombre}</td>
+        <td class="px-6 py-4">${item.cantidad}</td>
+        <td class="px-6 py-4 text-right">$${money(item.precio)}</td>
+        <td class="px-6 py-4 text-right font-bold">$${money(item.precio * item.cantidad)}</td>
+        <td class="px-6 py-4 text-center">
+          <span class="w-3 h-3 rounded-full inline-block ${alerta}"></span>
+        </td>`;
+      tablaCarrito.appendChild(tr);
+    }
+
+    totalPagar.textContent = money(total);
+  }
+
+  btnAgregar.onclick = () => {
+    const sel = getSeleccion();
+    if (!sel) return alert("Selecciona un producto");
+
+    const q = Math.max(1, Math.floor(Number(cantidadInput.value || 1)));
+
+    const item = carrito.get(sel.codigo) || { ...sel, cantidad: 0 };
+    item.cantidad += q;
+    carrito.set(sel.codigo, item);
+
+    render();
+  };
+
+  btnQuitar.onclick = () => {
+    const sel = getSeleccion();
+    if (!sel) return alert("Selecciona el producto");
+
+    const q = Math.max(1, Math.floor(Number(cantidadInput.value || 1)));
+    const item = carrito.get(sel.codigo);
+    if (!item) return;
+
+    item.cantidad -= q;
+    if (item.cantidad <= 0) carrito.delete(sel.codigo);
+
+    render();
+  };
+
+  btnCancelar.onclick = () => {
+    if (!confirm("¿Cancelar venta?")) return;
+    carrito.clear();
+    render();
+  };
+
+  btnCobrar.onclick = () => {
+    if (carrito.size === 0) return alert("No hay productos");
+    alert("Venta realizada correctamente 💳");
+    carrito.clear();
+    render();
+  };
+
+  render();
+}
+
+function initProductos() {
+  const tbody = document.getElementById("productosBody");
+
+  const buscarInput = document.getElementById("buscarInput");
+  const tipoSelect = document.getElementById("tipoSelect");
+  const stockSelect = document.getElementById("stockSelect");
+  const btnFiltrar = document.getElementById("btnFiltrar");
+
+  const btnAdd = document.getElementById("btnAddProd");
+  const btnEdit = document.getElementById("btnEditProd");
+  const btnDel = document.getElementById("btnDelProd");
+
+  // Modal Añadir
+  const modalAdd = document.getElementById("modalAddProd");
+  const btnCloseAdd = document.getElementById("btnCloseModalAdd");
+  const btnCancelAdd = document.getElementById("btnCancelModalAdd");
+  const btnSaveAdd = document.getElementById("btnSaveModalAdd");
+
+  const inpCodigo = document.getElementById("inpCodigo");
+  const inpNombre = document.getElementById("inpNombre");
+  const inpProveedor = document.getElementById("inpProveedor");
+  const inpTipo = document.getElementById("inpTipo");
+  const inpStock = document.getElementById("inpStock");
+  const inpPrecio = document.getElementById("inpPrecio");
+  const errBox = document.getElementById("addProdError");
+
+  if (!tbody || !btnAdd) return;
+
+  // ========= Helpers =========
+  function parseStock(text) {
+    // "48 unidades" -> 48
+    const n = Number(String(text).replace(/[^\d.]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function parsePrecio(text) {
+    // "$18.50" -> 18.5
+    const n = Number(String(text).replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function statusByStock(stock) {
+    if (stock <= 0) return { color: "text-red-500", title: "Agotado" };
+    if (stock <= 10) return { color: "text-yellow-500", title: "Stock Bajo" };
+    return { color: "text-green-500", title: "En Stock" };
+  }
+
+  function stockEstado(stock) {
+    if (stock <= 0) return "Agotado";
+    if (stock <= 10) return "Bajo";
+    return "Disponible";
+  }
+
+  // ========= Selección de fila =========
+  let selectedRow = null;
+
+  function clearSelection() {
+    if (selectedRow) {
+      selectedRow.classList.remove("ring-2", "ring-primary");
+      selectedRow = null;
+    }
+  }
+
+  function bindRowClicks() {
+    Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+      tr.addEventListener("click", () => {
+        // quita selección anterior
+        clearSelection();
+        selectedRow = tr;
+        tr.classList.add("ring-2", "ring-primary");
+      });
+    });
+  }
+  bindRowClicks();
+
+  // ========= Buscar / filtrar (sin borrar filas, solo ocultar) =========
+  function applyFilters() {
+    const q = (buscarInput?.value || "").trim().toLowerCase();
+    const tipo = tipoSelect?.value || "Todos";
+    const st = stockSelect?.value || "Cualquiera";
+
+    Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+      const tds = tr.querySelectorAll("td");
+      if (tds.length < 6) return;
+
+      const codigo = (tds[1]?.textContent || "").trim().toLowerCase();
+      const nombre = (tds[2]?.textContent || "").trim().toLowerCase();
+      const stockTxt = (tds[4]?.textContent || "").trim();
+      const stock = parseStock(stockTxt);
+
+      // tipo: si tu tabla no tiene columna "Tipo", lo dejamos pasar (no filtra por tipo)
+      // (Si luego agregas columna Tipo, aquí lo podemos activar)
+      const matchTipo = (tipo === "Todos") ? true : true;
+
+      const estado = stockEstado(stock);
+      const matchStock =
+        (st === "Cualquiera") ||
+        (st === "Disponible" && estado === "Disponible") ||
+        (st === "Bajo" && estado === "Bajo") ||
+        (st === "Agotado" && estado === "Agotado");
+
+      const matchQ = !q || codigo.includes(q) || nombre.includes(q);
+
+      const show = matchQ && matchTipo && matchStock;
+      tr.style.display = show ? "" : "none";
+
+      // si la fila seleccionada se oculta, quitamos selección
+      if (!show && selectedRow === tr) clearSelection();
+    });
+  }
+
+  if (buscarInput) buscarInput.addEventListener("input", applyFilters);
+  if (tipoSelect) tipoSelect.addEventListener("change", applyFilters);
+  if (stockSelect) stockSelect.addEventListener("change", applyFilters);
+  if (btnFiltrar) btnFiltrar.addEventListener("click", applyFilters);
+
+  // ========= MODAL AÑADIR =========
+  function openAdd() {
+    errBox.classList.add("hidden");
+    errBox.textContent = "Completa todos los campos correctamente.";
+    inpCodigo.value = "";
+    inpNombre.value = "";
+    inpProveedor.value = "";
+    inpTipo.value = "Bebida";
+    inpStock.value = "0";
+    inpPrecio.value = "0";
+    modalAdd.classList.remove("hidden");
+    setTimeout(() => inpCodigo.focus(), 0);
+  }
+  function closeAdd() { modalAdd.classList.add("hidden"); }
+
+  btnAdd.onclick = openAdd;
+  btnCloseAdd.onclick = closeAdd;
+  btnCancelAdd.onclick = closeAdd;
+
+  modalAdd.addEventListener("click", (e) => {
+    const backdrop = modalAdd.querySelector(".absolute.inset-0");
+    if (e.target === backdrop) closeAdd();
+  });
+
+  function codigoExiste(codigo) {
+    const codigos = Array.from(tbody.querySelectorAll("tr td:nth-child(2)"))
+      .map(td => td.textContent.trim().toLowerCase());
+    return codigos.includes(codigo.trim().toLowerCase());
+  }
+
+  btnSaveAdd.onclick = () => {
+    const codigo = (inpCodigo.value || "").trim();
+    const nombre = (inpNombre.value || "").trim();
+    const proveedor = (inpProveedor.value || "").trim();
+    const tipo = (inpTipo.value || "").trim(); // ahorita no se muestra en tabla
+    const stock = Number(inpStock.value || 0);
+    const precio = Number(inpPrecio.value || 0);
+
+    if (!codigo || !nombre || !proveedor || !tipo || !Number.isFinite(stock) || !Number.isFinite(precio) || stock < 0 || precio < 0) {
+      errBox.classList.remove("hidden");
+      return;
+    }
+    if (codigoExiste(codigo)) {
+      errBox.textContent = "Ese código ya existe. Usa otro.";
+      errBox.classList.remove("hidden");
+      return;
+    }
+
+    const st = statusByStock(stock);
+
+    const tr = document.createElement("tr");
+    tr.className = "border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors cursor-pointer";
+    tr.innerHTML = `
+      <td class="p-4">
+        <span class="material-icons-round ${st.color}" title="${st.title}">fiber_manual_record</span>
+      </td>
+      <td class="p-4 font-mono text-xs opacity-70">${codigo}</td>
+      <td class="p-4 font-medium">${nombre}</td>
+      <td class="p-4">${proveedor}</td>
+      <td class="p-4">${stock} unidades</td>
+      <td class="p-4 text-right font-bold">$${precio.toFixed(2)}</td>
+    `;
+
+    tbody.appendChild(tr);
+    // vuelve a enlazar clicks y aplica filtros actuales
+    bindRowClicks();
+    applyFilters();
+    closeAdd();
+  };
+
+  // ========= EDITAR =========
+  btnEdit.onclick = () => {
+    if (!selectedRow) return alert("Selecciona un producto de la tabla.");
+
+    const tds = selectedRow.querySelectorAll("td");
+    if (tds.length < 6) return;
+
+    const codigo = tds[1].textContent.trim(); // no editable para evitar duplicados
+    const nombre = tds[2].textContent.trim();
+    const proveedor = tds[3].textContent.trim();
+    const stock = parseStock(tds[4].textContent);
+    const precio = parsePrecio(tds[5].textContent);
+
+    // edición simple (sin prompt no podemos si no hacemos modal)
+    // Te lo hago con mini-form usando confirm + prompt (si quieres cero prompts, dime y te lo paso con MODAL Editar)
+    const newNombre = prompt("Nombre:", nombre);
+    if (newNombre === null) return;
+
+    const newProveedor = prompt("Proveedor:", proveedor);
+    if (newProveedor === null) return;
+
+    const newStock = prompt("Stock:", String(stock));
+    if (newStock === null) return;
+
+    const newPrecio = prompt("Precio:", String(precio));
+    if (newPrecio === null) return;
+
+    const s = Number(newStock);
+    const p = Number(newPrecio);
+
+    if (!newNombre.trim() || !newProveedor.trim() || !Number.isFinite(s) || !Number.isFinite(p) || s < 0 || p < 0) {
+      alert("Datos inválidos.");
+      return;
+    }
+
+    // actualiza celdas
+    tds[2].textContent = newNombre.trim();
+    tds[3].textContent = newProveedor.trim();
+    tds[4].textContent = `${s} unidades`;
+    tds[5].textContent = `$${p.toFixed(2)}`;
+
+    // actualiza status
+    const st = statusByStock(s);
+    const icon = tds[0].querySelector("span.material-icons-round");
+    icon.className = `material-icons-round ${st.color}`;
+    icon.title = st.title;
+    icon.textContent = "fiber_manual_record";
+
+    applyFilters();
+  };
+
+  // ========= ELIMINAR =========
+  btnDel.onclick = () => {
+    if (!selectedRow) return alert("Selecciona un producto de la tabla.");
+    const codigo = selectedRow.querySelectorAll("td")[1]?.textContent?.trim() || "";
+    const ok = confirm(`¿Eliminar ${codigo}?`);
+    if (!ok) return;
+
+    selectedRow.remove();
+    selectedRow = null;
+    applyFilters();
+  };
+
+  // filtro inicial
+  applyFilters();
+}
+  </script>
+
+<script>
+  function toggleChat() {
+    const window = document.getElementById('chat-window');
+    const icon = document.getElementById('chat-icon');
+    window.classList.toggle('hidden');
+    icon.textContent = window.classList.contains('hidden') ? 'smart_toy' : 'keyboard_arrow_down';
+  }
+
+  document.getElementById('chat-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const container = document.getElementById('chat-content');
+    const msg = input.value.trim();
+
+    if (!msg) return;
+
+    // Mensaje Usuario
+    container.innerHTML += `
+      <div class="flex justify-end">
+        <div class="bg-primary text-slate-900 p-3 rounded-2xl rounded-tr-none shadow-sm max-w-[85%] font-medium">
+          ${msg}
+        </div>
+      </div>`;
+    
+    input.value = '';
+    container.scrollTop = container.scrollHeight;
+
+    try {
+      const response = await fetch('https://chatbot-2mg4.onrender.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mensaje: msg })
+      });
+      const data = await response.json();
+
+      // Mensaje Bot
+      container.innerHTML += `
+        <div class="flex justify-start">
+          <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 max-w-[85%]">
+            ${data.respuesta}
+          </div>
+        </div>`;
+      container.scrollTop = container.scrollHeight;
+    } catch (err) {
+      console.error(err);
+    }
+  });
+</script>
+  
+<div id="chatbot-ui" class="fixed bottom-6 right-6 z- font-sans"> <button onclick="toggleChat()" class="bg-[#FDE047] text-slate-900 w-14 h-14 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.5)] flex items-center justify-center hover:scale-110 transition-all active:scale-95 border-none relative z-">
+    <span class="material-icons-round text-3xl" id="chat-icon">smart_toy</span>
+  </button>
+
+  <div id="chat-window" class="hidden absolute bottom-20 right-0 w-[350px] h-[500px] bg-white dark:bg-[#1e293b] opacity-100 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] border border-slate-300 dark:border-slate-700 flex flex-col overflow-hidden">
+    
+    <div class="bg-[#FDE047] p-4 flex items-center justify-between shadow-md relative z-">
+      <div class="flex items-center gap-2">
+        <span class="material-icons-round text-slate-900 font-bold">inventory_2</span>
+        <span class="font-bold text-slate-900 uppercase tracking-tight text-xs">Asistente Smart Inventory</span>
+      </div>
+      <button onclick="toggleChat()" class="text-slate-900/60 hover:text-slate-900">
+        <span class="material-icons-round">close</span>
+      </button>
+    </div>
+
+    <div id="chat-content" class="flex-1 p-4 overflow-y-auto space-y-4 text-sm bg-white dark:bg-slate-900 relative z-">
+      <div class="bg-slate-100 dark:bg-slate-800 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 max-w-[85%]">
+        ¡Hola! 👋 ¿En qué puedo ayudarte hoy con el almacén?
+      </div>
+    </div>
+
+    <div class="p-4 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 relative z-">
+      <form id="chat-form-bot" class="flex gap-2">
+        <input type="text" id="chat-input-bot" placeholder="Escribe aquí..." class="flex-1 bg-slate-100 dark:bg-slate-700 border-none rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-[#FDE047] outline-none dark:text-white">
+        <button type="submit" class="bg-[#FDE047] p-2 rounded-xl text-slate-900 hover:brightness-105 transition">
+          <span class="material-icons-round">send</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleChat() {
+    const win = document.getElementById('chat-window');
+    const icon = document.getElementById('chat-icon');
+    win.classList.toggle('hidden');
+    // Cambia el icono según el estado
+    icon.textContent = win.classList.contains('hidden') ? 'smart_toy' : 'keyboard_arrow_down';
+    if (!win.classList.contains('hidden')) {
+      document.getElementById('chat-input-bot').focus();
+    }
+  }
+
+  document.getElementById('chat-form-bot').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input-bot');
+    const container = document.getElementById('chat-content');
+    const msg = input.value.trim();
+
+    if (!msg) return;
+
+    // Mostrar mensaje del usuario
+    container.innerHTML += `
+      <div class="flex justify-end">
+        <div class="bg-[#FDE047] text-slate-900 p-3 rounded-2xl rounded-tr-none shadow-sm max-w-[85%] font-medium">
+          ${msg}
+        </div>
+      </div>`;
+    
+    input.value = '';
+    container.scrollTop = container.scrollHeight;
+
+    try {
+      const response = await fetch('http://127.0.0.1:5000/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mensaje: msg })
+      });
+      const data = await response.json();
+
+      // Mostrar respuesta del bot
+      container.innerHTML += `
+        <div class="flex justify-start">
+          <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 max-w-[85%]">
+            ${data.respuesta}
+          </div>
+        </div>`;
+      container.scrollTop = container.scrollHeight;
+    } catch (err) {
+      console.error("Error:", err);
+    }
+  });
+</script>
+
+</body>
+
+
+</html>
+
